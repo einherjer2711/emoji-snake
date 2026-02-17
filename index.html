@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EmojiSnake">
+<meta name="theme-color" content="#0d1b2a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>🐍 Emoji Snake</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1b2a;--panel:#162d44;--border:#1e3f5c;
+  --green:#00e5a0;--blue:#00b8ff;--gold:#ffd700;--red:#ff4c6a;
+  --text:#e8f4fd;--muted:#7ba7c4;
+}
+html,body{width:100%;height:100%;background:var(--bg);font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  color:var(--text);overflow:hidden;user-select:none}
+#app{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px}
+
+/* HUD */
+#hud{display:flex;align-items:center;gap:12px;background:var(--panel);
+  border-radius:14px;padding:7px 16px;border:1px solid var(--border);
+  width:95vw;max-width:720px;justify-content:space-between}
+.hi{display:flex;align-items:center;gap:5px;font-weight:800}
+.hi .lb{color:var(--muted);font-size:.78rem;font-weight:700}
+.hi .vl{font-size:1.05rem;color:var(--gold)}
+.hi.lv .vl{color:var(--blue)}
+.hi.hs .vl{color:#a78bfa}
+.hbtn{background:transparent;border:1.5px solid var(--border);border-radius:9px;
+  color:var(--text);font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:.82rem;font-weight:800;
+  padding:4px 10px;cursor:pointer;transition:all .18s;white-space:nowrap}
+.hbtn:hover{border-color:var(--green);color:var(--green)}
+#btn-menu:hover{border-color:var(--red);color:var(--red)}
+#btn-sound{font-size:1.1rem}
+
+/* Canvas wrapper */
+#cw{position:relative;border-radius:18px;overflow:hidden;
+  box-shadow:0 0 40px #00000090,0 0 0 2px var(--border)}
+canvas{display:block}
+
+/* Overlays */
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:14px;background:rgba(10,22,36,.93);
+  backdrop-filter:blur(6px);z-index:10;padding:24px;text-align:center}
+.ov.hidden{display:none}
+.ov h1{font-size:clamp(1.8rem,5vw,3rem);font-weight:900;line-height:1.1}
+.sub{font-size:.97rem;color:var(--muted);max-width:340px}
+
+.legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.li{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:5px 13px;font-size:.88rem;font-weight:700}
+
+.drow{display:flex;gap:10px}
+.dbtn{background:var(--panel);border:2px solid var(--border);border-radius:12px;
+  color:var(--text);font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:.95rem;font-weight:800;
+  padding:9px 22px;cursor:pointer;transition:all .18s}
+.dbtn:hover,.dbtn.on{border-color:var(--green);color:var(--green);box-shadow:0 0 14px #00e5a050}
+
+.b1{background:linear-gradient(135deg,var(--green),#00c4a7);border:none;border-radius:13px;
+  color:#0d1b2a;font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:1.1rem;font-weight:900;
+  padding:12px 36px;cursor:pointer;box-shadow:0 0 16px #00e5a060;transition:transform .12s}
+.b1:hover{transform:scale(1.04)}
+.b1:active{transform:scale(.97)}
+
+.b2{background:transparent;border:2px solid var(--border);border-radius:13px;
+  color:var(--muted);font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:.95rem;font-weight:800;
+  padding:9px 24px;cursor:pointer;transition:all .18s}
+.b2:hover{border-color:var(--blue);color:var(--blue)}
+
+#ov-pause h1{color:var(--blue)}
+#ov-go h1{color:var(--red)}
+#ov-win h1{color:var(--gold)}
+.sbig{font-size:2.2rem;font-weight:900;color:var(--gold)}
+
+/* Pop message */
+#pop{position:absolute;top:26%;left:50%;transform:translateX(-50%);
+  font-size:1.45rem;font-weight:900;color:var(--gold);
+  text-shadow:0 0 20px #ffd70080;pointer-events:none;z-index:20;
+  white-space:nowrap;opacity:0}
+#pop.show{animation:popA 1.5s ease-out forwards}
+@keyframes popA{
+  0%  {opacity:0;transform:translateX(-50%) translateY(0) scale(.7)}
+  18% {opacity:1;transform:translateX(-50%) translateY(-10px) scale(1.1)}
+  75% {opacity:1;transform:translateX(-50%) translateY(-22px) scale(1)}
+  100%{opacity:0;transform:translateX(-50%) translateY(-34px) scale(.95)}
+}
+
+/* Shield */
+#shield{position:absolute;top:8px;right:10px;font-size:1.5rem;
+  z-index:15;display:none;animation:sp .8s infinite alternate}
+@keyframes sp{from{opacity:1}to{opacity:.3}}
+
+/* Touch */
+#tp{display:none;grid-template-columns:1fr 1fr 1fr;gap:6px;max-width:185px}
+.tb{background:var(--panel);border:1.5px solid var(--border);border-radius:10px;
+  color:var(--text);font-size:1.4rem;padding:10px;cursor:pointer;touch-action:manipulation}
+.tb:active{background:#0a2540}
+#tu{grid-column:2;grid-row:1}#tl{grid-column:1;grid-row:2}
+#td{grid-column:2;grid-row:2}#tr{grid-column:3;grid-row:2}
+@media(pointer:coarse){#tp{display:grid}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="hud">
+    <div class="hi">    <span class="lb">⭐ Score</span><span class="vl" id="hscore">0</span></div>
+    <div class="hi lv"> <span class="lb">🎯 Level</span><span class="vl" id="hlevel">1</span></div>
+    <div class="hi hs"> <span class="lb">🏆 Best</span> <span class="vl" id="hhi">0</span></div>
+    <button class="hbtn" id="btn-sound">🔊</button>
+    <button class="hbtn" id="btn-menu">🏠 Menü</button>
+  </div>
+
+  <div id="cw">
+    <canvas id="gc"></canvas>
+    <div id="pop"></div>
+    <div id="shield">🛡️</div>
+
+    <!-- START -->
+    <div class="ov" id="ov-start">
+      <h1>🐍 Emoji Snake</h1>
+      <p class="sub">Steuere die Schlange zu den guten Smilies — und meide die bösen!</p>
+      <div class="legend">
+        <div class="li">🙂 länger &nbsp;⭐+1</div>
+        <div class="li">😈 kürzer &nbsp;⭐−1</div>
+        <div class="li">🌟 Schild + Bonus</div>
+      </div>
+      <div>
+        <p style="font-size:.8rem;color:var(--muted);margin-bottom:8px;font-weight:700">SCHWIERIGKEIT</p>
+        <div class="drow">
+          <button class="dbtn on" id="d-easy">😊 Einfach</button>
+          <button class="dbtn"    id="d-norm">😤 Normal</button>
+        </div>
+      </div>
+      <button class="b1" id="btn-start">🎮 Spiel starten!</button>
+      <p style="font-size:.75rem;color:var(--muted)">Pfeiltasten / WASD &nbsp;·&nbsp; P = Pause</p>
+    </div>
+
+    <!-- PAUSE -->
+    <div class="ov hidden" id="ov-pause">
+      <h1>⏸ Pause</h1>
+      <p class="sub">Kurz Luft holen — du schaffst das! 💪</p>
+      <button class="b1" id="btn-resume">▶ Weiter spielen</button>
+      <button class="b2" id="btn-pmenu">🏠 Hauptmenü</button>
+    </div>
+
+    <!-- GAME OVER -->
+    <div class="ov hidden" id="ov-go">
+      <h1>😵 Game Over</h1>
+      <p class="sub" id="go-msg"></p>
+      <div class="sbig" id="go-sc">⭐ 0</div>
+      <div id="go-hi" style="color:var(--muted);font-size:.9rem;font-weight:700"></div>
+      <button class="b1" id="btn-again">🔄 Nochmal!</button>
+      <button class="b2" id="btn-gomenu">🏠 Hauptmenü</button>
+    </div>
+
+    <!-- WIN -->
+    <div class="ov hidden" id="ov-win">
+      <h1>🏆 Gewonnen!</h1>
+      <p class="sub">Du hast das gesamte Feld ausgefüllt! Unglaublich!</p>
+      <div class="sbig" id="win-sc">⭐ 0</div>
+      <button class="b1" id="btn-wagain">🔄 Nochmal!</button>
+      <button class="b2" id="btn-wmenu">🏠 Hauptmenü</button>
+    </div>
+  </div>
+
+  <div id="tp">
+    <button class="tb" id="tu">⬆️</button>
+    <button class="tb" id="tl">⬅️</button>
+    <button class="tb" id="td">⬇️</button>
+    <button class="tb" id="tr">➡️</button>
+  </div>
+
+</div>
+<script>
+'use strict';
+
+/* ================================================================
+   CONFIG — hier alles anpassbar
+   ================================================================ */
+const C = {
+  W: 24, H: 18,           // Grid-Größe
+  maxPxW: 720, maxPxH: 540,
+
+  msEasy:   150,           // Tick-Länge ms
+  msNormal: 110,
+
+  // Wie viele Items gleichzeitig auf dem Feld:
+  // Immer GENAU targetGood gute + targetBad böse + ggf. 1 special
+  targetGood:    2,        // immer 2 gute Smilies
+  targetBad:     2,        // immer 2 böse Smilies
+  specialChance: 0.06,     // Wahrsch. dass ein freier special-Slot erscheint (max 1)
+
+  growAmount:   2,
+  shrinkAmount: 2,
+  minLen:       3,
+  startLen:     4,
+
+  lvEvery:    5,           // Score-Punkte pro Level-Up
+  speedUp:    7,           // ms schneller pro Level
+  maxSpeed:   55,
+
+  particles: 12,
+
+  goodE:    ['🙂','😄','😊','🤩','😍','😁','🥰'],
+  badE:     ['😈','😡','😠','👿','🤬'],
+  specialE: ['🌟','😇','💎'],
+
+  goodMsg: ['Super! ⭐','Toll gemacht! 🎉','Weiter so! 💪','Lecker! 😋','Genial! 🤩'],
+  badMsg:  ['Hoppla! 😬','Au weia! 😅','Aufpassen! 👀'],
+};
+
+/* ================================================================
+   STATE
+   ================================================================ */
+let phase  = 'start';   // start | running | paused | gameover | win
+let diff   = 'easy';
+let score  = 0;
+let lv     = 1;
+let ms     = C.msEasy;
+let shield = false;
+
+const HI = {easy:0, normal:0};
+
+/* ================================================================
+   SNAKE
+   body[0] = Kopf. pendingGrow: Ticks in denen kein pop() passiert.
+   ================================================================ */
+const SN = {
+  body: [],
+  dir:  {x:1,y:0},
+  next: {x:1,y:0},
+  grow: 0,          // wie viele Ticks noch kein pop
+};
+
+let items     = [];   // {x,y,kind,emoji,born}
+let particles = [];
+
+/* ================================================================
+   CANVAS
+   ================================================================ */
+const cv  = document.getElementById('gc');
+const ctx = cv.getContext('2d');
+let cell  = 30;
+
+function resize() {
+  const mw = Math.min(C.maxPxW, window.innerWidth  * .95);
+  const mh = Math.min(C.maxPxH, window.innerHeight * .60);
+  cell = Math.max(16, Math.min(Math.floor(mw/C.W), Math.floor(mh/C.H)));
+  cv.width  = cell * C.W;
+  cv.height = cell * C.H;
+}
+resize();
+window.addEventListener('resize', ()=>{ resize(); draw(); });
+
+/* ================================================================
+   HIGHSCORE
+   ================================================================ */
+try {
+  const s = JSON.parse(localStorage.getItem('esv4')||'{}');
+  if (s.easy   != null) HI.easy   = s.easy;
+  if (s.normal != null) HI.normal = s.normal;
+} catch(e){}
+
+function saveHI() {
+  if (score > HI[diff]) HI[diff] = score;
+  try { localStorage.setItem('esv4', JSON.stringify(HI)); } catch(e){}
+}
+
+/* ================================================================
+   SOUND
+   ================================================================ */
+let AC = null, soundOn = true;
+function ac(){ if(!AC) AC=new(window.AudioContext||window.webkitAudioContext)(); return AC; }
+function beep(type,f0,f1,dur,vol){
+  if(!soundOn) return;
+  try{
+    const a=ac(), o=a.createOscillator(), g=a.createGain();
+    o.connect(g); g.connect(a.destination);
+    o.type=type;
+    o.frequency.setValueAtTime(f0,a.currentTime);
+    o.frequency.exponentialRampToValueAtTime(f1,a.currentTime+dur);
+    g.gain.setValueAtTime(vol,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);
+    o.start(); o.stop(a.currentTime+dur+.01);
+  }catch(e){}
+}
+const sfx = {
+  good:    ()=>beep('sine',    600, 900, .18, .20),
+  bad:     ()=>beep('sawtooth',220,  70, .22, .17),
+  special: ()=>beep('triangle',440,1200, .32, .18),
+  over:    ()=>beep('square',  300,  50, .55, .17),
+  lvup(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep('triangle',f,f,.14,.15),i*80))}
+};
+document.getElementById('btn-sound').addEventListener('click',()=>{
+  soundOn=!soundOn;
+  document.getElementById('btn-sound').textContent=soundOn?'🔊':'🔇';
+});
+
+/* ================================================================
+   INPUT
+   ================================================================ */
+const DIRS={
+  ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},
+  w:{x:0,y:-1},s:{x:0,y:1},a:{x:-1,y:0},d:{x:1,y:0},
+  W:{x:0,y:-1},S:{x:0,y:1},A:{x:-1,y:0},D:{x:1,y:0},
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='p'||e.key==='P'||e.key==='Escape'){pause();return;}
+  const d=DIRS[e.key];
+  if(!d||phase!=='running') return;
+  turn(d); e.preventDefault();
+});
+function turn(d){
+  if(d.x===-SN.dir.x && d.y===-SN.dir.y) return;  // keine 180°-Umkehr
+  SN.next=d;
+}
+['u','l','d','r'].forEach((k,i)=>{
+  const dirs=[{x:0,y:-1},{x:-1,y:0},{x:0,y:1},{x:1,y:0}];
+  document.getElementById('t'+k).addEventListener('click',()=>turn(dirs[i]));
+});
+let swp=null;
+cv.addEventListener('touchstart',e=>{swp={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
+cv.addEventListener('touchend',e=>{
+  if(!swp)return;
+  const dx=e.changedTouches[0].clientX-swp.x, dy=e.changedTouches[0].clientY-swp.y;
+  swp=null;
+  Math.abs(dx)>Math.abs(dy)?turn(dx>0?{x:1,y:0}:{x:-1,y:0}):turn(dy>0?{x:0,y:1}:{x:0,y:-1});
+},{passive:true});
+
+/* ================================================================
+   LOOP
+   ================================================================ */
+let ticker=null, raf=null;
+function startLoop(){
+  stopLoop();
+  ticker=setInterval(tick, ms);
+  (function frame(){draw(); raf=requestAnimationFrame(frame);})();
+}
+function stopLoop(){
+  clearInterval(ticker); ticker=null;
+  cancelAnimationFrame(raf); raf=null;
+}
+
+/* ================================================================
+   INIT
+   ================================================================ */
+function init(){
+  SN.body=[];
+  const sx=Math.floor(C.W/2), sy=Math.floor(C.H/2);
+  // body[0]=Kopf(rechts), body[last]=Schwanz(links)
+  for(let i=0;i<C.startLen;i++) SN.body.push({x:sx-i,y:sy});
+  SN.dir={x:1,y:0}; SN.next={x:1,y:0}; SN.grow=0;
+
+  items=[]; particles=[];
+  score=0; lv=1; shield=false;
+  ms = diff==='easy' ? C.msEasy : C.msNormal;
+
+  document.getElementById('shield').style.display='none';
+  hud();
+
+  phase='running';
+  fillItems(); // alle Item-Slots füllen
+}
+
+/* ================================================================
+   TICK  — Kern der Spiellogik
+   ================================================================ */
+function tick(){
+  if(phase!=='running') return;
+
+  // Richtung übernehmen
+  SN.dir={...SN.next};
+  let nx=SN.body[0].x+SN.dir.x;
+  let ny=SN.body[0].y+SN.dir.y;
+
+  /* ---- Wand -------------------------------------------------- */
+  if(diff==='easy'){
+    nx=((nx%C.W)+C.W)%C.W;
+    ny=((ny%C.H)+C.H)%C.H;
+  } else {
+    if(nx<0||nx>=C.W||ny<0||ny>=C.H){ gameOver(); return; }
+  }
+
+  /* ---- Selbstkollision (Normal-Modus) ------------------------
+     Der neue Kopf (nx,ny) wird geprüft gegen alle Segmente die
+     nach diesem Tick noch vorhanden sind.
+     - SN.body[0] = alter Kopf → wird durch unshift zu body[1]  → PRÜFEN
+     - SN.body[last] = Schwanz → wird per pop entfernt (wenn grow=0) → NICHT prüfen
+     Also: prüfe body[0 .. len-2] wenn grow==0, sonst body[0 .. len-1]
+  ---------------------------------------------------------------- */
+  if(diff==='normal'){
+    const end = SN.grow>0 ? SN.body.length : SN.body.length-1;
+    for(let i=0;i<end;i++){
+      if(SN.body[i].x===nx && SN.body[i].y===ny){
+        if(shield){ shieldUse(); break; }
+        else { gameOver(); return; }
+      }
+    }
+  }
+
+  /* ---- Kopf einfügen ---------------------------------------- */
+  SN.body.unshift({x:nx,y:ny});
+
+  /* ---- Wachstum / normaler Schritt -------------------------- */
+  if(SN.grow>0){ SN.grow--; }
+  else          { SN.body.pop(); }
+
+  /* ---- Items einsammeln -------------------------------------- */
+  for(let i=items.length-1;i>=0;i--){
+    if(items[i].x===nx && items[i].y===ny){
+      collect(items.splice(i,1)[0]);
+    }
+  }
+
+  /* ---- Win: Schlange füllt das komplette Feld --------------- */
+  // Einfachste zuverlässige Bedingung: body-Länge >= Gesamtzellen
+  if(SN.body.length >= C.W * C.H){ win(); return; }
+
+  /* ---- Fehlende Items nachfüllen (freeCell einmal cachen) --- */
+  fillItems();
+}
+
+/* ================================================================
+   ITEMS — Multi-Spawn
+   Ziel: immer targetGood gute + targetBad böse + max 1 special auf dem Feld.
+   fillItems() wird nach jedem Tick aufgerufen und spawnt nur was fehlt.
+   ================================================================ */
+function fillItems(){
+  if(phase!=='running') return;
+
+  const goodCount    = items.filter(it=>it.kind==='good').length;
+  const badCount     = items.filter(it=>it.kind==='bad').length;
+  const specialCount = items.filter(it=>it.kind==='special').length;
+
+  const missing = (C.targetGood-goodCount) + (C.targetBad-badCount)
+                + (specialCount===0 && Math.random()<C.specialChance ? 1 : 0);
+  if(missing<=0) return;
+
+  // freeCell-Liste EINMAL aufbauen und weitergeben (Fix E: kein redundantes Neuberechnen)
+  const freeList = buildFreeList();
+
+  // Fehlende gute Items spawnen
+  for(let i=goodCount; i<C.targetGood; i++) spawnOne('good', freeList);
+
+  // Fehlende böse Items spawnen
+  for(let i=badCount; i<C.targetBad; i++) spawnOne('bad', freeList);
+
+  // Special: 1 Slot, mit Wahrscheinlichkeit
+  if(specialCount===0 && Math.random()<C.specialChance) spawnOne('special', freeList);
+}
+
+// Baut die Liste freier Zellen einmal auf (O(W*H))
+function buildFreeList(){
+  const occ=new Set();
+  SN.body.forEach(s=>occ.add(s.x+','+s.y));
+  items.forEach(it=>occ.add(it.x+','+it.y));
+  const free=[];
+  for(let x=0;x<C.W;x++) for(let y=0;y<C.H;y++) if(!occ.has(x+','+y)) free.push({x,y});
+  return free;
+}
+
+function spawnOne(kind, freeList){
+  if(!freeList||freeList.length===0) return;
+  // Zufällige freie Position aus der gecachten Liste wählen und entfernen
+  // (damit zwei Spawns im selben fillItems()-Call nicht dieselbe Zelle nehmen)
+  const idx=Math.floor(Math.random()*freeList.length);
+  const pos=freeList.splice(idx,1)[0];
+  const pool = kind==='good' ? C.goodE : kind==='bad' ? C.badE : C.specialE;
+  items.push({x:pos.x, y:pos.y, kind, emoji:pick(pool), born:performance.now()});
+}
+
+/* ================================================================
+   COLLECT
+   ================================================================ */
+function collect(it){
+  if(it.kind==='good'){
+    SN.grow += C.growAmount;
+    score++;
+    boom(it.x,it.y,'#00e5a0','⭐');
+    msg(pick(C.goodMsg));
+    sfx.good();
+    levelCheck();
+
+  } else if(it.kind==='bad'){
+    if(shield){ shieldUse(); }
+    else{
+      // Direkt Segmente kürzen (kein grow-Konflikt)
+      const rem=Math.min(C.shrinkAmount, Math.max(0,SN.body.length-C.minLen));
+      for(let i=0;i<rem;i++) SN.body.pop();
+      score=Math.max(0,score-1);
+      boom(it.x,it.y,'#ff4c6a','💥');
+      msg(pick(C.badMsg));
+      sfx.bad();
+    }
+
+  } else { // special
+    shield=true;
+    document.getElementById('shield').style.display='block';
+    SN.grow+=C.growAmount;
+    score+=2;
+    boom(it.x,it.y,'#ffd700','🌟');
+    msg('🛡️ Schild aktiviert!');
+    sfx.special();
+    levelCheck();
+  }
+  hud();
+}
+
+function shieldUse(){
+  shield=false;
+  document.getElementById('shield').style.display='none';
+  msg('🛡️ Schild verbraucht!');
+  sfx.bad();
+}
+
+function levelCheck(){
+  const nl=Math.floor(score/C.lvEvery)+1;
+  if(nl<=lv) return;
+  lv=nl;
+  const base=diff==='easy'?C.msEasy:C.msNormal;
+  ms=Math.max(C.maxSpeed, base-C.speedUp*(lv-1));
+  clearInterval(ticker); ticker=setInterval(tick,ms);
+  sfx.lvup();
+  msg('⬆️ Level '+lv+'!');
+}
+
+/* ================================================================
+   FREIE ZELLE  (dünner Wrapper — buildFreeList() ist die Quelle)
+   ================================================================ */
+function freeCell(){
+  const free=buildFreeList();
+  return free.length?pick(free):null;
+}
+
+/* ================================================================
+   SPIELZUSTÄNDE
+   ================================================================ */
+function pause(){
+  if(phase==='running'){
+    phase='paused'; stopLoop(); draw(); show('pause');
+  } else if(phase==='paused'){
+    phase='running'; hide(); startLoop();
+  }
+}
+
+function gameOver(){
+  phase='gameover'; stopLoop();
+  const oldHi=HI[diff];  // VOR saveHI() sichern
+  saveHI();
+  sfx.over();
+  document.getElementById('go-sc').textContent='⭐ '+score;
+  const isNew=score>0 && score>oldHi;  // strikt größer = echter neuer Record
+  document.getElementById('go-hi').textContent=isNew?'🏆 Neuer Highscore!':'🏆 Bester: '+HI[diff];
+  document.getElementById('go-msg').textContent=pick(
+    score>=10?['Wahnsinn! 🔥','So gut! 🎉','Richtig stark! 💪']:
+              ['Nicht aufgeben! 😊','Klappt beim nächsten Mal! 🌟','Du schaffst das! 💚']
+  );
+  draw(); show('go');
+}
+
+function win(){
+  phase='win'; stopLoop(); saveHI();
+  document.getElementById('win-sc').textContent='⭐ '+score;
+  draw(); show('win');
+}
+
+function menu(){
+  stopLoop(); phase='start'; hide(); show('start');
+  document.getElementById('d-easy').classList.toggle('on',diff==='easy');
+  document.getElementById('d-norm').classList.toggle('on',diff==='normal');
+  draw();
+}
+
+/* ================================================================
+   OVERLAY HELPERS
+   ================================================================ */
+function show(n){ hide(); document.getElementById('ov-'+n).classList.remove('hidden'); }
+function hide(){ ['start','pause','go','win'].forEach(n=>document.getElementById('ov-'+n).classList.add('hidden')); }
+
+/* ================================================================
+   HUD
+   ================================================================ */
+function hud(){
+  document.getElementById('hscore').textContent=score;
+  document.getElementById('hlevel').textContent=lv;
+  document.getElementById('hhi'   ).textContent=HI[diff];
+}
+
+/* ================================================================
+   PARTICLES
+   ================================================================ */
+function boom(gx,gy,col,sym){
+  const cx=gx*cell+cell/2, cy=gy*cell+cell/2;
+  for(let i=0;i<C.particles;i++){
+    const a=(Math.PI*2*i/C.particles)+Math.random()*.6;
+    const sp=1.4+Math.random()*2.8;
+    particles.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      life:1,decay:.022+Math.random()*.018,
+      sym:Math.random()<.45?sym:'·',sz:10+Math.random()*7,
+      col});  // Farbe für Glow-Effekt beim Zeichnen
+  }
+}
+
+/* ================================================================
+   MSG POP
+   ================================================================ */
+let msgTO=null;
+function msg(t){
+  const el=document.getElementById('pop');
+  el.textContent=t; el.classList.remove('show'); void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(msgTO); msgTO=setTimeout(()=>el.classList.remove('show'),1600);
+}
+
+/* ================================================================
+   DRAW
+   ================================================================ */
+function draw(){
+  const W=cv.width, H=cv.height;
+
+  // Hintergrund
+  const bg=ctx.createLinearGradient(0,0,W,H);
+  bg.addColorStop(0,'#0d1b2a'); bg.addColorStop(1,'#0a2540');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle='rgba(30,63,92,.3)'; ctx.lineWidth=.5;
+  for(let x=0;x<=C.W;x++){ctx.beginPath();ctx.moveTo(x*cell,0);ctx.lineTo(x*cell,H);ctx.stroke();}
+  for(let y=0;y<=C.H;y++){ctx.beginPath();ctx.moveTo(0,y*cell);ctx.lineTo(W,y*cell);ctx.stroke();}
+
+  // Leichte Hinterlegung für böse Items (rote Aura)
+  const now=performance.now();
+  items.forEach(it=>{
+    if(it.kind==='bad'){
+      const pulse=.5+.3*Math.sin((now-it.born)/400);
+      ctx.fillStyle=`rgba(255,76,106,${pulse*.18})`;
+      ctx.beginPath();
+      ctx.arc(it.x*cell+cell/2, it.y*cell+cell/2, cell*.58, 0, Math.PI*2);
+      ctx.fill();
+    }
+    if(it.kind==='good'){
+      const pulse=.5+.3*Math.sin((now-it.born)/500);
+      ctx.fillStyle=`rgba(0,229,160,${pulse*.13})`;
+      ctx.beginPath();
+      ctx.arc(it.x*cell+cell/2, it.y*cell+cell/2, cell*.58, 0, Math.PI*2);
+      ctx.fill();
+    }
+  });
+
+  // Items (Bounce-Animation)
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  items.forEach(it=>{
+    const bounce=Math.sin((now-it.born)/1000*3.5)*3;
+    ctx.font=`${cell*.72}px serif`;
+    ctx.shadowColor=it.kind==='good'?'#00e5a060':it.kind==='bad'?'#ff4c6a60':'#ffd70080';
+    ctx.shadowBlur=14;
+    ctx.fillText(it.emoji, it.x*cell+cell/2, it.y*cell+cell/2+bounce);
+    ctx.shadowBlur=0;
+  });
+
+  // Schlange
+  drawSnake();
+
+  // Partikel
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=.1; p.life-=p.decay;
+    if(p.life<=0){particles.splice(i,1);continue;}
+    ctx.globalAlpha=p.life;
+    ctx.font=`${p.sz}px serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    if(p.col){ ctx.shadowColor=p.col; ctx.shadowBlur=8; }
+    ctx.fillText(p.sym,p.x,p.y);
+    ctx.shadowBlur=0;
+  }
+
+  ctx.globalAlpha=1; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.shadowBlur=0;
+}
+
+function drawSnake(){
+  const n=SN.body.length;
+  SN.body.forEach((seg,idx)=>{
+    const cx=seg.x*cell+cell/2, cy=seg.y*cell+cell/2;
+    const r=cell/2-1.5;
+    const t=1-idx/n;
+    const g1=Math.round(180+t*75), g2=Math.round(90+t*60);
+    const bc=`rgb(0,${g1},${g2})`, dk=`rgb(0,${Math.round(g1*.6)},${Math.round(g2*.6)})`;
+
+    ctx.shadowColor='#00e5a038'; ctx.shadowBlur=idx===0?16:5;
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+    const gr=ctx.createRadialGradient(cx-r*.3,cy-r*.3,r*.05,cx,cy,r);
+    gr.addColorStop(0,'rgba(255,255,255,.3)');
+    gr.addColorStop(.45,bc); gr.addColorStop(1,dk);
+    ctx.fillStyle=gr; ctx.fill();
+    ctx.strokeStyle=dk; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.shadowBlur=0;
+    if(idx===0) drawEyes(cx,cy,r);
+  });
+}
+
+function drawEyes(cx,cy,r){
+  const d=SN.dir, er=r*.22, pr=r*.12, eo=r*.42;
+  let e1,e2;
+  if     (d.x===1) {e1={x:cx+eo*.5,y:cy-eo*.6};e2={x:cx+eo*.5,y:cy+eo*.6};}
+  else if(d.x===-1){e1={x:cx-eo*.5,y:cy-eo*.6};e2={x:cx-eo*.5,y:cy+eo*.6};}
+  else if(d.y===-1){e1={x:cx-eo*.6,y:cy-eo*.5};e2={x:cx+eo*.6,y:cy-eo*.5};}
+  else             {e1={x:cx-eo*.6,y:cy+eo*.5};e2={x:cx+eo*.6,y:cy+eo*.5};}
+  [e1,e2].forEach(e=>{
+    ctx.beginPath();ctx.arc(e.x,e.y,er,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+    ctx.beginPath();ctx.arc(e.x+d.x*pr*.4,e.y+d.y*pr*.4,pr,0,Math.PI*2);ctx.fillStyle='#0a1a28';ctx.fill();
+  });
+}
+
+/* ================================================================
+   UTIL
+   ================================================================ */
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+
+/* ================================================================
+   BUTTONS
+   ================================================================ */
+document.getElementById('d-easy').addEventListener('click',()=>{
+  diff='easy';
+  document.getElementById('d-easy').classList.add('on');
+  document.getElementById('d-norm').classList.remove('on');
+  document.getElementById('hhi').textContent=HI.easy;
+});
+document.getElementById('d-norm').addEventListener('click',()=>{
+  diff='normal';
+  document.getElementById('d-norm').classList.add('on');
+  document.getElementById('d-easy').classList.remove('on');
+  document.getElementById('hhi').textContent=HI.normal;
+});
+
+document.getElementById('btn-start' ).addEventListener('click',()=>{hide();init();startLoop();});
+document.getElementById('btn-resume').addEventListener('click',()=>{if(phase==='paused')pause();});
+document.getElementById('btn-again' ).addEventListener('click',()=>{hide();init();startLoop();});
+document.getElementById('btn-wagain').addEventListener('click',()=>{hide();init();startLoop();});
+
+// Alle Menü-Buttons
+['btn-menu','btn-pmenu','btn-gomenu','btn-wmenu'].forEach(id=>
+  document.getElementById(id).addEventListener('click',()=>{
+    if(phase==='running'||phase==='paused'||phase==='gameover'||phase==='win') menu();
+  })
+);
+
+/* ================================================================
+   START
+   ================================================================ */
+hud(); draw();
+
+// Service Worker registrieren (PWA — Offline-Support)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
